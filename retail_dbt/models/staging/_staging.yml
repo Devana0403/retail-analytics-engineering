@@ -1,0 +1,35 @@
+version: 2
+
+models:
+  - name: stg_retail__customers
+    columns:
+      - name: customer_id
+        tests: [unique, not_null]
+
+  - name: stg_retail__orders
+    columns:
+      - name: order_id
+        tests: [unique, not_null]
+      - name: order_status
+        tests:
+          - accepted_values:
+              values: ['completed', 'cancelled', 'returned']
+
+  - name: stg_retail__order_items
+    columns:
+      - name: order_item_id
+        tests: [unique, not_null]
+      - name: quantity
+        tests:
+          - dbt_utils.expression_is_true:
+              expression: "> 0"
+
+  - name: stg_retail__products
+    columns:
+      - name: product_id
+        tests: [unique, not_null]
+
+  - name: stg_retail__stores
+    columns:
+      - name: store_id
+        tests: [unique, not_null]
