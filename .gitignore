@@ -1,0 +1,25 @@
+# Secrets
+.env
+
+# Virtual environments (including the mis-named ones)
+venv/
+.venv/
+Apple/
+Homebrew/
+Silicon/
+path/
+#/
+
+# Generated data
+data/
+retail_dbt/target/
+retail_dbt/dbt_packages/
+retail_dbt/logs/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# macOS
+.DS_Store
