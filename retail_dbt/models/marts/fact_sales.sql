@@ -19,17 +19,16 @@ select
     dc.customer_sk,
     dp.product_sk,
     ds.store_sk,
-    to_number(to_char(ol.order_ts::date, 'YYYYMMDD')) as date_key,
+    dd.date_key,
     ol.quantity,
     ol.unit_price,
     ol.discount_pct,
-    ol.quantity * ol.unit_price * (1 - ol.discount_pct) as net_revenue  -- not rounded: keeps reconciliation exact
+    ol.quantity * ol.unit_price * (1 - ol.discount_pct) as net_revenue
 from order_lines ol
 left join {{ ref('dim_customers') }} dc
     on ol.customer_id = dc.customer_id
    and ol.order_ts >= dc.valid_from
    and ol.order_ts <  dc.valid_to
 left join {{ ref('dim_products') }} dp on ol.product_id = dp.product_id
-left join {{ ref('dim_stores') }} ds on ol.store_id = ds.store_id
-
--- retail_dbt/models/marts/fact_sales.sql
+left join {{ ref('dim_stores') }} ds   on ol.store_id = ds.store_id
+left join {{ ref('dim_date') }} dd     on cast(ol.order_ts as date) = dd.full_date
