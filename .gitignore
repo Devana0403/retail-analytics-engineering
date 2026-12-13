@@ -22,5 +22,6 @@ __pycache__/
 .pytest_cache/
 
 # macOS
-.DS_Storetest_connection.py
+.DS_Store
+test_connection.py
 .DS_Store
