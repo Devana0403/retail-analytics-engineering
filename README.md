@@ -105,3 +105,15 @@ docs/                  Lineage screenshot
 Makefile               Common commands
 requirements.txt       Python dependencies
 ```
+
+
+## SCD Type 2 demonstration
+
+The snapshot's history logic was verified by changing one customer in the raw data and rerunning the pipeline:
+
+1. Customer `C000001` was updated in `RAW.CUSTOMERS` from state `CA` to `NY`, with `updated_at` moved to 2026-12-01.
+2. `dbt snapshot` closed the `CA` version (`dbt_valid_to` = 2026-12-01) and inserted a new `NY` version with `dbt_valid_to` null.
+3. `dim_customers` shows both versions. Only the `NY` version has `is_current` = TRUE.
+4. All 26 of this customer's sales still attach to the `CA` version, because every order predates the change. This is the point-in-time join working as intended.
+
+The modified row is kept so the history stays visible. The snapshot table retains both versions. Reloading RAW with `make load` restores the original customer data, but not the snapshot history, which is kept by design.
