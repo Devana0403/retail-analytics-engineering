@@ -1,1 +1,107 @@
-# retail-analytics-engineering
+# Retail Analytics Engineering
+
+An end-to-end analytics engineering pipeline on synthetic retail data. Python generates raw data with known quality problems, loads it into Snowflake, and dbt transforms it into a tested star schema with slowly changing customer dimensions.
+
+## Architecture
+
+```
+data_generator/generate.py       Synthetic data (seeded, with injected quality issues)
+        |
+        v
+ingestion/load_to_snowflake.py   Loads CSVs into RETAIL_ANALYTICS.RAW
+        |
+        v
+retail_dbt/
+  models/staging/                Cleaning and deduplication (views)
+  snapshots/snap_customers.sql   SCD Type 2 history of customers
+  models/marts/                  Star schema (tables)
+        |
+        v
+Tests                            Column tests, relationship tests,
+                                 and a reconciliation test back to staging
+```
+
+![Lineage graph](docs/lineage.png)
+
+## Data model
+
+| Layer | Model | Description |
+|---|---|---|
+| Staging | `stg_retail__customers` | Deduplicated by `updated_at`; names title-cased, emails lowercased, states uppercased |
+| Staging | `stg_retail__orders` | Deduplicated by `order_id`; status normalized |
+| Staging | `stg_retail__order_items` | Deduplicated by `order_item_id` |
+| Staging | `stg_retail__products`, `stg_retail__stores` | Trimmed and typed |
+| Snapshot | `snap_customers` | SCD Type 2 on customer attributes, timestamp strategy on `updated_at` |
+| Dimension | `dim_customers` | Customer versions with `valid_from`, `valid_to`, and `is_current` |
+| Dimension | `dim_products`, `dim_stores`, `dim_date` | Surrogate keys; date spine covering 2024 to 2027 |
+| Fact | `fact_sales` | One row per completed order line (grain: `order_item_id`) |
+| Fact | `fact_inventory_weekly` | Inventory periodic snapshot (grain: `snapshot_date`, `store_id`, `product_id`) |
+
+## Design decisions
+
+**Point-in-time customer join.** `fact_sales` joins to `dim_customers` on the order timestamp, so each sale is attributed to the customer version that was valid when it happened.
+
+**First-version `valid_from` set to 1900-01-01.** The generator stamps customer `updated_at` values across the year, which means early orders would fall before any recorded version. The first version of each customer is treated as valid from the beginning of time. In production, I would use the account creation date instead.
+
+**Unrounded revenue.** `net_revenue = quantity * unit_price * (1 - discount_pct)` is kept unrounded so the reconciliation test can compare totals to staging exactly.
+
+**Warehouse-specific SQL.** The project targets Snowflake only. A dual DuckDB target would require dialect-specific macros, such as `to_char` and `to_number`, so I left it out of v1.
+
+**Credentials stay out of the repo.** Connection settings come from `.env`, which is git-ignored. A template is in `env.example`.
+
+## Data quality issues
+
+The generator injects problems that the pipeline is expected to handle:
+
+- About 5% of customers appear twice, with a newer `updated_at` and sometimes a lowercased state.
+- About 3% of customers have no email.
+- About 1% of order items are duplicated.
+
+Staging deduplicates these, and the tests confirm the results.
+
+## Running the pipeline
+
+Requirements: Python 3.12, a Snowflake account, and a personal access token.
+
+```bash
+cp env.example .env          # fill in Snowflake credentials
+make setup                   # create venv and install requirements
+make generate                # write CSVs to data/raw/
+make load                    # load RAW tables into Snowflake
+make dbt-build               # dbt deps, then dbt build (models and tests)
+make test                    # Python unit tests
+```
+
+Run `scripts/snowflake_setup.sql` once in Snowflake to create the warehouse, database, schema, and roles before loading.
+
+To generate documentation and the lineage graph:
+
+```bash
+cd retail_dbt && dbt docs generate && dbt docs serve
+```
+
+## Verification
+
+- The full `dbt build` passes: 32 of 32 nodes, with no warnings or errors.
+- Every sale in `fact_sales` joins to a customer, a product, a store, and a date.
+- `fact_sales` totals reconcile exactly to staging.
+- Inventory has no duplicate rows at its snapshot grain.
+
+## Status and next steps
+
+Built: data generation, Snowflake load, staging, SCD2 snapshot, dimensions, facts, and tests.
+
+Planned: an Airflow DAG to orchestrate generate, load, and dbt build; a Dockerfile and compose profile for Airflow; a GitHub Actions workflow running dbt build on each pull request; and written docs for source systems, architecture, and AI tool usage.
+
+## Repository layout
+
+```
+data_generator/        Synthetic data generator
+ingestion/             Snowflake loader
+retail_dbt/            dbt project (models, snapshots, tests)
+scripts/               Snowflake setup SQL
+tests/                 Python and singular dbt tests
+docs/                  Lineage screenshot
+Makefile               Common commands
+requirements.txt       Python dependencies
+```
