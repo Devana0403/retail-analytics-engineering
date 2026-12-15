@@ -13,7 +13,8 @@ models:
       - name: order_status
         tests:
           - accepted_values:
-              values: ['completed', 'cancelled', 'returned']
+              arguments:
+                values: ['completed', 'cancelled', 'returned']
 
   - name: stg_retail__order_items
     columns:
@@ -22,7 +23,8 @@ models:
       - name: quantity
         tests:
           - dbt_utils.expression_is_true:
-              expression: "> 0"
+              arguments:
+                expression: "> 0"
 
   - name: stg_retail__products
     columns:
