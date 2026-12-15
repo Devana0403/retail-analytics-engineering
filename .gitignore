@@ -25,3 +25,9 @@ __pycache__/
 .DS_Store
 test_connection.py
 .DS_Store
+
+# Local session history
+.Rhistory
+
+# Private interview preparation notes
+/Retail Analytics Project Interview Review.pdf

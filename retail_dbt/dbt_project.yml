@@ -6,6 +6,9 @@ model-paths: ["models"]
 snapshot-paths: ["snapshots"]
 test-paths: ["tests"]
 
+flags:
+  require_generic_test_arguments_property: true
+
 models:
   retail_analytics:
     staging:

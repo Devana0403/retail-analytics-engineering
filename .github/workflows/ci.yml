@@ -34,11 +34,21 @@ jobs:
       - run: pip install -r requirements.txt
       - run: cd retail_dbt && dbt deps && dbt parse
 
+
   docker-build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -f airflow/Dockerfile -t retail-airflow .
+
+      - name: Create placeholder environment file
+        run: cp env.example .env
+
+      - name: Validate Docker Compose configuration
+        run: docker compose --profile pipeline config --quiet
+
+      - name: Build Airflow image using Compose
+        run: docker compose --profile pipeline build airflow
 
   
   dbt-build-warehouse:

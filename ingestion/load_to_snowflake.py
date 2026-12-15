@@ -29,10 +29,23 @@ def main():
             df = pd.read_csv(Path(args.input_dir) / f"{table}.csv", dtype=str)
             df.columns = [c.upper() for c in df.columns]
             ok, _, nrows, _ = write_pandas(
-                conn, df, table.upper(),
-                auto_create_table=True, overwrite=True,
+                conn,
+                df,
+                table.upper(),
+                auto_create_table=True,
+                overwrite=True,
             )
-            print(f"{table}: loaded {nrows:,} rows (success={ok})")
+
+            expected_rows = len(df)
+
+            if not ok or nrows != expected_rows:
+                raise RuntimeError(
+                    f"Failed to load {table}: "
+                    f"expected {expected_rows:,} rows, "
+                    f"loaded {nrows:,} rows, success={ok}"
+                )
+
+            print(f"{table}: successfully loaded {nrows:,} rows")
     finally:
         conn.close()
 

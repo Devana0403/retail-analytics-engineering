@@ -1,7 +1,5 @@
 # Retail Analytics Engineering
 
-# Retail Analytics Engineering
-
 [![CI](https://github.com/Devana0403/retail-analytics-engineering/actions/workflows/ci.yml/badge.svg)](https://github.com/Devana0403/retail-analytics-engineering/actions/workflows/ci.yml)
 
 An end-to-end analytics engineering pipeline on synthetic retail data. Python generates raw data with known quality problems, loads it into Snowflake, and dbt transforms it into a tested star schema with slowly changing customer dimensions.
@@ -53,6 +51,10 @@ Tests                            Column tests, relationship tests,
 
 **Credentials stay out of the repo.** Connection settings come from `.env`, which is git-ignored. A template is in `env.example`.
 
+**Full-refresh ingestion.** The current pipeline reloads all six raw source tables on each execution. This keeps ingestion simple and reproducible for the synthetic dataset. For larger production workloads, I would introduce incremental ingestion using source watermarks or change data capture, idempotent MERGE operations, and explicit load-completion tracking.
+
+The loader validates successful writes and expected row counts before downstream transformations run. However, a failure after some tables have been loaded can leave RAW partially refreshed. A production implementation would use staged loads and publish a consistent batch only after all source tables have been validated.
+
 ## Data quality issues
 
 The generator injects problems that the pipeline is expected to handle:
@@ -84,12 +86,44 @@ To generate documentation and the lineage graph:
 cd retail_dbt && dbt docs generate && dbt docs serve
 ```
 
+
 ## Verification
 
-- The full `dbt build` passes: 32 of 32 nodes, with no warnings or errors.
-- Every sale in `fact_sales` joins to a customer, a product, a store, and a date.
-- `fact_sales` totals reconcile exactly to staging.
-- Inventory has no duplicate rows at its snapshot grain.
+The pipeline was validated locally against Snowflake and
+through automated Python and dbt tests.
+
+| Component | Result |
+|---|---|
+| Python unit tests | 4/4 passed |
+| dbt models | 11/11 built successfully |
+| dbt snapshots | 1/1 successful |
+| dbt data quality tests | 61/61 passed |
+| Total dbt build nodes | 73/73 successful |
+| Docker image build | Successful |
+| Docker Compose validation | Successful |
+| PostgreSQL health check | Passed |
+| End-to-end Airflow DAG | Successful |
+
+Latest local dbt build:
+
+```text
+Done. PASS=73 WARN=0 ERROR=0 SKIP=0 NO-OP=0 TOTAL=73
+```
+
+### Tested environment
+
+- Python 3.12 (local)
+- Python 3.11 (Airflow container)
+- dbt-core 1.10.23
+- dbt-snowflake 1.10.8
+- dbt-utils 1.4.2
+- Apache Airflow 2.10.4
+- PostgreSQL 16
+
+The current implementation uses a tested dependency set.
+Migration to a newer supported dbt release is a future
+maintenance improvement.
+
 
 
 ## Continuous integration
@@ -178,3 +212,24 @@ Notes:
 - Airflow schedules runs only while the containers are running. Missed runs are not backfilled (`catchup` is off).
 - Each run regenerates the synthetic data and reloads RAW. Because the snapshot uses the timestamp strategy, a reloaded row with an older `updated_at` does not create a new version. See the SCD2 section for an example.
 - The compose file sets `FERNET_KEY` to an empty string and uses fixed local credentials for the Airflow metadata database. This is for local development only.
+
+
+
+## Data Lineage
+
+The dbt dependency graph illustrates the relationships
+between source datasets, staging models, historical
+snapshots, dimensions, and fact tables.
+
+![dbt model lineage](docs/lineage.png)
+
+## Pipeline Orchestration
+
+Apache Airflow orchestrates data generation, Snowflake
+ingestion, dbt transformations, and data quality validation.
+
+![Successful Airflow DAG execution](docs/airflow_dag.png)
+
+## Documentation
+
+- [Source systems and data flow](docs/source_systems.md)
