@@ -1,5 +1,9 @@
 # Retail Analytics Engineering
 
+# Retail Analytics Engineering
+
+[![CI](https://github.com/Devana0403/retail-analytics-engineering/actions/workflows/ci.yml/badge.svg)](https://github.com/Devana0403/retail-analytics-engineering/actions/workflows/ci.yml)
+
 An end-to-end analytics engineering pipeline on synthetic retail data. Python generates raw data with known quality problems, loads it into Snowflake, and dbt transforms it into a tested star schema with slowly changing customer dimensions.
 
 ## Architecture
@@ -87,11 +91,26 @@ cd retail_dbt && dbt docs generate && dbt docs serve
 - `fact_sales` totals reconcile exactly to staging.
 - Inventory has no duplicate rows at its snapshot grain.
 
-## Status and next steps
 
-Built: data generation, Snowflake load, staging, SCD2 snapshot, dimensions, facts, and tests.
+## Continuous integration
 
-Planned: an Airflow DAG to orchestrate generate, load, and dbt build; a Dockerfile and compose profile for Airflow; a GitHub Actions workflow running dbt build on each pull request; and written docs for source systems, architecture, and AI tool usage.
+GitHub Actions runs on every push and pull request (`.github/workflows/ci.yml`):
+
+- **python-tests:** runs pytest on the data generator and loader.
+- **dbt-parse:** parses the dbt project with placeholder credentials, so it needs no warehouse access.
+- **docker-build:** builds the Airflow image from `airflow/Dockerfile`.
+- **dbt-build-warehouse:** on pushes to `main` only, runs `dbt build` against Snowflake using secrets stored in the `snowflake-dev` environment.
+
+
+## Status
+
+Built and running:
+
+- Data generation, Snowflake load, staging, SCD2 snapshot, dimensions, facts, and tests.
+- Airflow DAG `retail_analytics_daily`, running in Docker and scheduled daily at 06:00 UTC.
+- GitHub Actions CI on every push and pull request, including a warehouse build on `main`.
+
+Planned: written docs for source systems, architecture, and AI tool usage.
 
 ## Repository layout
 
