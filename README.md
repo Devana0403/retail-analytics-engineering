@@ -71,7 +71,14 @@ Requirements: Python 3.12, a Snowflake account, and a personal access token.
 
 ```bash
 cp env.example .env          # fill in Snowflake credentials
-make setup                   # create venv and install requirements
+
+python3.12 -m venv venv
+source venv/bin/activate
+cp env.example .env
+make setup
+
+Users must configure their Snowflake credentials and execute scripts/snowflake_setup.sql before running the following:
+
 make generate                # write CSVs to data/raw/
 make load                    # load RAW tables into Snowflake
 make dbt-build               # dbt deps, then dbt build (models and tests)
@@ -192,6 +199,9 @@ docker compose --profile pipeline logs airflow 2>&1 | grep -i "password" | tail 
 Trigger a run manually:
 
 ```bash
+docker compose --profile pipeline exec airflow \
+airflow dags unpause retail_analytics_daily
+
 docker compose --profile pipeline exec airflow airflow dags trigger retail_analytics_daily
 ```
 
