@@ -117,3 +117,45 @@ The snapshot's history logic was verified by changing one customer in the raw da
 4. All 26 of this customer's sales still attach to the `CA` version, because every order predates the change. This is the point-in-time join working as intended.
 
 The modified row is kept so the history stays visible. The snapshot table retains both versions. Reloading RAW with `make load` restores the original customer data, but not the snapshot history, which is kept by design.
+
+## Orchestration with Airflow
+
+A daily Airflow DAG (`retail_analytics_daily`, 06:00 UTC) runs the full pipeline: generate source data, load RAW into Snowflake, install dbt packages, and run `dbt build`. Airflow runs in Docker, and the pipeline packages install into a separate virtualenv inside the image, which keeps them apart from Airflow's own dependencies.
+
+Requirements: Docker Desktop, and a filled-in `.env` (see `env.example`).
+
+Start the stack:
+
+```bash
+docker compose --profile pipeline up -d --build
+```
+
+Open http://localhost:8080 and sign in as `admin`. The password is generated on first start. Find it with:
+
+```bash
+docker compose --profile pipeline logs airflow 2>&1 | grep -i "password" | tail -3
+```
+
+Trigger a run manually:
+
+```bash
+docker compose --profile pipeline exec airflow airflow dags trigger retail_analytics_daily
+```
+
+Check recent runs:
+
+```bash
+docker compose --profile pipeline exec airflow airflow dags list-runs -d retail_analytics_daily --no-backfill -o table | head -6
+```
+
+Stop the stack:
+
+```bash
+docker compose --profile pipeline down
+```
+
+Notes:
+
+- Airflow schedules runs only while the containers are running. Missed runs are not backfilled (`catchup` is off).
+- Each run regenerates the synthetic data and reloads RAW. Because the snapshot uses the timestamp strategy, a reloaded row with an older `updated_at` does not create a new version. See the SCD2 section for an example.
+- The compose file sets `FERNET_KEY` to an empty string and uses fixed local credentials for the Airflow metadata database. This is for local development only.
